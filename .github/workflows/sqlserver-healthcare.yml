@@ -1,0 +1,79 @@
+name: SQL Server 2022 Healthcare CI
+
+on:
+  push:
+    branches: [ feature/healthcare-sqlserver, main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  sqlserver-healthcare-tests:
+    name: Build & SQL Server 2022 Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: ${{ secrets.CI_SQLSERVER_SA_PASSWORD || 'CiOnly_StrongP@ss2026!' }}
+          MSSQL_PID: "Developer"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\""
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      MSSQL_SA_PASSWORD: ${{ secrets.CI_SQLSERVER_SA_PASSWORD || 'CiOnly_StrongP@ss2026!' }}
+      ConnectionStrings__OracleDb: 'User Id=probe;Password=probe;Data Source=127.0.0.1:1/FREEPDB1;Pooling=true;Min Pool Size=1;'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build solution (warnings as errors)
+        run: dotnet build MiniERP.sln -c Release -p:TreatWarningsAsErrors=true -p:NuGetAudit=false --nologo
+
+      - name: Run Oracle unit & contract tests (hermetic)
+        run: >
+          dotnet test tests/MiniERP.Api.Tests/MiniERP.Api.Tests.csproj -c Release --no-build
+          --filter "Category!=Integration&Category!=SqlServerIntegration"
+          --logger "trx;LogFileName=oracle-unit-contract.trx"
+          --results-directory ./test-results
+
+      - name: Apply SQL Server 2022 schema, views, procs & seed
+        run: |
+          CID=$(docker ps -qf "ancestor=mcr.microsoft.com/mssql/server:2022-latest" | head -n1)
+          docker cp sql/sqlserver/. "$CID:/tmp/sqlserver/"
+          docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -i /tmp/sqlserver/01_schema.sql
+          docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -i /tmp/sqlserver/02_views_and_procedures.sql
+          docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -i /tmp/sqlserver/03_seed.sql
+
+      - name: Run real SQL Server 2022 integration tests
+        env:
+          MINIERP_TEST_SQLSERVER_DSN: Server=127.0.0.1,1433;Database=MiniERP_Healthcare;User Id=sa;Password=${{ secrets.CI_SQLSERVER_SA_PASSWORD || 'CiOnly_StrongP@ss2026!' }};TrustServerCertificate=True;Encrypt=True;
+        run: >
+          dotnet test tests/MiniERP.Api.Tests/MiniERP.Api.Tests.csproj -c Release --no-build
+          --filter "Category=SqlServerIntegration"
+          --logger "trx;LogFileName=sqlserver-integration.trx"
+          --results-directory ./test-results
+
+      - name: Validate Docker Compose SQL Server config
+        run: docker compose -f docker-compose.sqlserver.yml config --quiet
+
+      - name: Upload test evidence artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minierp-sqlserver-test-results
+          path: ./test-results/
+          if-no-files-found: warn

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MiniERP Healthcare — Kho Vật Tư Y Tế (SQL Server 2022)</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="runtime-config.js"></script>
+</head>
+<body>
+  <div id="hc-login-view" class="login-view">
+    <form id="hc-login-form" class="login-card" autocomplete="on">
+      <div class="logo-icon" aria-hidden="true">HC</div>
+      <h1>MiniERP Healthcare</h1>
+      <p class="text-muted">Kho Vật Tư Y Tế — SQL Server 2022 &amp; Dapper (Mô phỏng portfolio)</p>
+      <label for="hc-username">Tài khoản</label>
+      <input id="hc-username" name="username" autocomplete="username" placeholder="hc_admin / hc_warehouse" required>
+      <label for="hc-password">Mật khẩu</label>
+      <input id="hc-password" name="password" type="password" autocomplete="current-password" required>
+      <p id="hc-login-error" class="form-error" role="alert" hidden></p>
+      <button id="hc-login-btn" class="btn btn-primary" type="submit">Đăng nhập</button>
+      <p class="text-muted small">
+        Kết nối trực tiếp tới <code>/api/healthcare/*</code>. Không dùng dữ liệu giả.
+        <a href="index.html">Quay lại Dashboard Oracle</a>
+      </p>
+    </form>
+  </div>
+
+  <div id="hc-app" class="app-layout" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo-icon" aria-hidden="true">HC</div>
+        <div class="brand-text">
+          <h2>KHO Y TẾ</h2>
+          <span>SQL Server 2022 · FEFO</span>
+        </div>
+      </div>
+      <nav class="nav-menu" aria-label="Điều hướng kho y tế">
+        <button class="nav-item active" data-hc-tab="hc-stock" type="button">Tồn kho &amp; Cảnh báo</button>
+        <button class="nav-item" data-hc-tab="hc-ops" type="button">Nhập / Xuất FEFO / Chuyển</button>
+        <button class="nav-item" data-hc-tab="hc-lots" type="button">Lô hàng &amp; Thu hồi</button>
+        <button class="nav-item" data-hc-tab="hc-adj" type="button">Kiểm kê &amp; Phê duyệt</button>
+        <button class="nav-item" data-hc-tab="hc-audit" type="button">Đối chiếu &amp; Audit</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="api-box">
+          <span class="api-row">
+            <span class="status-dot" id="hc-api-dot"></span>
+            <span id="hc-api-status" class="text-muted">Đang kiểm tra SQL Server...</span>
+          </span>
+          <div class="auth-box">
+            <p id="hc-user-info" class="text-muted small">Chưa đăng nhập</p>
+            <div class="api-row">
+              <button class="btn btn-secondary btn-sm" id="hc-refresh-btn" type="button">Tải lại</button>
+              <button class="btn btn-secondary btn-sm" id="hc-logout-btn" type="button">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="top-header">
+        <div>
+          <h1 id="hc-title">Tồn kho vật tư y tế</h1>
+          <div class="breadcrumb">MiniERP Healthcare / <span id="hc-breadcrumb">Tồn kho</span></div>
+        </div>
+        <div class="header-actions">
+          <span class="pill" id="hc-db-pill">SQL SERVER</span>
+        </div>
+      </header>
+
+      <div id="hc-toast" class="text-muted small" role="status" aria-live="polite"></div>
+
+      <!-- TAB 1: STOCK -->
+      <section id="hc-stock" class="tab-pane active">
+        <div class="metrics-grid">
+          <div class="metric-card"><span class="metric-label">Mặt hàng y tế</span><h2 id="hc-kpi-items">-</h2></div>
+          <div class="metric-card"><span class="metric-label">Dưới định mức</span><h2 id="hc-kpi-low">-</h2></div>
+          <div class="metric-card"><span class="metric-label">Cảnh báo lô</span><h2 id="hc-kpi-alerts">-</h2></div>
+          <div class="metric-card"><span class="metric-label">Lệch sổ cái</span><h2 id="hc-kpi-recon">-</h2></div>
+        </div>
+        <div class="api-row" style="margin: 1rem 0;">
+          <input id="hc-search" placeholder="Tìm mã hoặc tên vật tư..." style="max-width: 280px;">
+          <label><input id="hc-low-only" type="checkbox"> Chỉ dưới định mức</label>
+          <button class="btn btn-secondary btn-sm" id="hc-search-btn" type="button">Lọc</button>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr><th>Mã</th><th>Tên vật tư</th><th>Nhóm</th><th>ĐVT</th><th>Khả dụng (FEFO)</th><th>Tổng tồn</th><th>Định mức</th><th>Trạng thái</th></tr>
+          </thead>
+          <tbody id="hc-stock-tbody"></tbody>
+        </table>
+      </section>
+
+      <!-- TAB 2: RECEIPT / FEFO ISSUE / TRANSFER -->
+      <section id="hc-ops" class="tab-pane">
+        <h3>Nhập kho theo lô (Idempotency)</h3>
+        <form id="hc-gr-form" class="card" style="display:grid; gap:.5rem; max-width:520px; margin-bottom:1.5rem;">
+          <label>Warehouse ID <input id="gr-wh" type="number" value="1" required></label>
+          <label>Item ID <input id="gr-item" type="number" value="1" required></label>
+          <label>Số lô <input id="gr-lot" required placeholder="LOT-2026-NEW-01"></label>
+          <label>Hạn dùng <input id="gr-exp" type="date" required></label>
+          <label>Số lượng <input id="gr-qty" type="number" step="0.001" min="0.001" required></label>
+          <label>Idempotency Key (tùy chọn) <input id="gr-key" placeholder="gr-key-001"></label>
+          <button class="btn btn-primary" type="submit">Nhập kho</button>
+        </form>
+
+        <h3>Xuất kho tự động theo FEFO</h3>
+        <form id="hc-issue-form" class="card" style="display:grid; gap:.5rem; max-width:520px; margin-bottom:1.5rem;">
+          <label>Warehouse ID <input id="is-wh" type="number" value="1" required></label>
+          <label>Item ID <input id="is-item" type="number" value="1" required></label>
+          <label>Số lượng xuất <input id="is-qty" type="number" step="0.001" min="0.001" required></label>
+          <label>Idempotency Key <input id="is-key" placeholder="issue-key-001"></label>
+          <label><input id="is-partial" type="checkbox"> Cho phép xuất một phần</label>
+          <button class="btn btn-primary" type="submit">Xuất kho FEFO</button>
+        </form>
+
+        <h3>Chuyển kho nguyên tử (Atomic Transfer)</h3>
+        <form id="hc-tr-form" class="card" style="display:grid; gap:.5rem; max-width:520px;">
+          <label>Kho nguồn ID <input id="tr-src" type="number" value="1" required></label>
+          <label>Kho đích ID <input id="tr-dst" type="number" value="2" required></label>
+          <label>Item ID <input id="tr-item" type="number" value="1" required></label>
+          <label>Lot ID <input id="tr-lot" type="number" required></label>
+          <label>Số lượng <input id="tr-qty" type="number" step="0.001" min="0.001" required></label>
+          <button class="btn btn-primary" type="submit">Chuyển kho</button>
+        </form>
+      </section>
+
+      <!-- TAB 3: LOT ALERTS & RECALL -->
+      <section id="hc-lots" class="tab-pane">
+        <table class="data-table">
+          <thead>
+            <tr><th>Lot ID</th><th>Số lô</th><th>Vật tư</th><th>Kho</th><th>Hạn dùng</th><th>Còn lại (ngày)</th><th>Tồn</th><th>Trạng thái</th><th>Hành động</th></tr>
+          </thead>
+          <tbody id="hc-lots-tbody"></tbody>
+        </table>
+      </section>
+
+      <!-- TAB 4: ADJUSTMENTS & APPROVAL -->
+      <section id="hc-adj" class="tab-pane">
+        <h3>Tạo phiếu điều chỉnh kiểm kê</h3>
+        <form id="hc-adj-form" class="card" style="display:grid; gap:.5rem; max-width:520px; margin-bottom:1.5rem;">
+          <label>Warehouse ID <input id="adj-wh" type="number" value="1" required></label>
+          <label>Item ID <input id="adj-item" type="number" value="1" required></label>
+          <label>Lot ID <input id="adj-lot" type="number" required></label>
+          <label>Số lượng thực đếm <input id="adj-qty" type="number" step="0.001" min="0" required></label>
+          <label>Lý do <input id="adj-reason" required placeholder="Kiểm kê định kỳ"></label>
+          <button class="btn btn-primary" type="submit">Gửi phiếu điều chỉnh</button>
+        </form>
+
+        <h3>Phê duyệt điều chỉnh (Separation of Duties)</h3>
+        <form id="hc-dec-form" class="card" style="display:grid; gap:.5rem; max-width:520px;">
+          <label>Adjustment ID <input id="dec-id" type="number" required></label>
+          <div class="api-row">
+            <button class="btn btn-primary" type="submit" data-approve="true">Phê duyệt</button>
+            <button class="btn btn-secondary" type="submit" data-approve="false">Từ chối</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- TAB 5: RECONCILIATION & AUDIT -->
+      <section id="hc-audit" class="tab-pane">
+        <h3>Chênh lệch Balance vs Ledger</h3>
+        <table class="data-table" style="margin-bottom:1.5rem;">
+          <thead><tr><th>Kho</th><th>Mã VT</th><th>Số lô</th><th>Số dư</th><th>Sổ cái</th><th>Lệch</th></tr></thead>
+          <tbody id="hc-recon-tbody"></tbody>
+        </table>
+        <h3>Nhật ký kiểm toán (Audit Logs)</h3>
+        <table class="data-table">
+          <thead><tr><th>Thời gian</th><th>Sự kiện</th><th>Đối tượng</th><th>Người thực hiện</th><th>Correlation ID</th></tr></thead>
+          <tbody id="hc-audit-tbody"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+  <script src="healthcare.js"></script>
+</body>
+</html>
