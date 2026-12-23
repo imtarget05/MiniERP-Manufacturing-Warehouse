@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi.Models;
 using MiniERP.Api;
+using MiniERP.Api.Healthcare;
 using MiniERP.Api.Models;
 using MiniERP.Api.Services;
 
@@ -52,6 +53,7 @@ builder.Services.AddSingleton(jwtOptions);
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<RefreshTokenStore>();
 builder.Services.AddSingleton<ErpDbService>();
+builder.Services.AddSingleton<HealthcareSqlServerService>();
 var helpdeskOptions = HelpdeskOptions.FromConfiguration(builder.Configuration);
 builder.Services.AddSingleton(helpdeskOptions);
 builder.Services.AddHttpClient<HelpdeskIntegrationService>(client =>
@@ -1352,6 +1354,9 @@ app.MapGet("/api/integration/helpdesk/deliveries/{externalRef}",
 .RequireAuthorization(AuthPolicies.SupportDetails)
 .WithName("GetHelpdeskDelivery")
 .WithTags("Integration");
+
+// 10. Healthcare Inventory module (SQL Server 2022 + Dapper, additive)
+app.MapHealthcareEndpoints();
 
 app.Run();
 

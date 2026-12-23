@@ -17,6 +17,7 @@ public static class MutationAuthorization
         // "/api/automation/" operations policy, which WAREHOUSE_OPERATOR passes.
         p = p.TrimEnd('/');
         if (p.StartsWith("/api/auth/", StringComparison.OrdinalIgnoreCase)) return null;
+        if (p.StartsWith("/api/healthcare/", StringComparison.OrdinalIgnoreCase)) return null;
         if (p.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase)) return AuthPolicies.AdminOnly;
         if (p.StartsWith("/api/warehouse/lots/", StringComparison.OrdinalIgnoreCase) &&
             (p.EndsWith("/hold", StringComparison.OrdinalIgnoreCase) ||
