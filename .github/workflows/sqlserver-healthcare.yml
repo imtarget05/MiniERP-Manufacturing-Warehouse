@@ -22,10 +22,10 @@ jobs:
         ports:
           - 1433:1433
         options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\""
-          --health-interval 10s
+          --health-cmd "bash -c 'echo > /dev/tcp/127.0.0.1/1433'"
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 24
 
     env:
       MSSQL_SA_PASSWORD: ${{ secrets.CI_SQLSERVER_SA_PASSWORD || 'CiOnly_StrongP@ss2026!' }}
@@ -50,9 +50,16 @@ jobs:
           --logger "trx;LogFileName=oracle-unit-contract.trx"
           --results-directory ./test-results
 
-      - name: Apply SQL Server 2022 schema, views, procs & seed
+      - name: Wait for SQL Server & apply schema, views, procs & seed
         run: |
           CID=$(docker ps -qf "ancestor=mcr.microsoft.com/mssql/server:2022-latest" | head -n1)
+          for i in $(seq 1 30); do
+            if docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" >/dev/null 2>&1; then
+              echo "SQL Server ready on attempt $i"
+              break
+            fi
+            sleep 2
+          done
           docker cp sql/sqlserver/. "$CID:/tmp/sqlserver/"
           docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -i /tmp/sqlserver/01_schema.sql
           docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -i /tmp/sqlserver/02_views_and_procedures.sql
