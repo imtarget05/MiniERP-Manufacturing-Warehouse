@@ -26,6 +26,12 @@
 - 17 focused trace/dashboard tests passed.
 - Strict API build passed with 0 warnings and 0 errors.
 - Dashboard JavaScript syntax check passed.
+- `dotnet format src/MiniERP.Api.csproj --verify-no-changes --verbosity minimal`
+  passed after applying the exact CI formatting diagnostics.
+- QA Compose resolution now uses isolated local `minierp-qa_*` network and
+  volume names instead of `portfolio-net` and the shared production volume.
+- Isolated Oracle 23c Free container became healthy and
+  `scripts/run-sql.sh` loaded 31 tables and 35 package subprograms.
 - Full Oracle integration and live HTTP genealogy smoke remain NOT VERIFIED.
 - PR #2 is open and was not merged.
 
@@ -34,6 +40,7 @@ used; tests used an explicitly unreachable DSN.
 
 ## Next action
 
-After review, open a single PR for this branch. Keep PR #1's outbox scope
-separate. If an Oracle disposable environment is available, run the full suite
-and HTTP trace smoke without using a real customer database.
+The local host has only .NET 10 while this test project is net8 and
+RollForward=Major; integration tests reached an ASP.NET test-host
+PipeWriter incompatibility under .NET 10. CI's setup-dotnet 8 path remains the
+authoritative Oracle test runtime. Keep PR #1's outbox scope separate.

@@ -547,8 +547,13 @@ app.MapPost("/api/procurement/purchase-order", async ([FromBody] CreatePurchaseO
     try
     {
         await db.CreatePurchaseOrderAsync(request);
-        return Results.Ok(new { success = true, purchaseOrderNo = request.PurchaseOrderNo, status = "CREATED",
-            message = $"Purchase order {request.PurchaseOrderNo} registered and ready to receive." });
+        return Results.Ok(new
+        {
+            success = true,
+            purchaseOrderNo = request.PurchaseOrderNo,
+            status = "CREATED",
+            message = $"Purchase order {request.PurchaseOrderNo} registered and ready to receive."
+        });
     }
     catch (Exception ex)
     {
@@ -564,8 +569,13 @@ app.MapPost("/api/procurement/purchase-order/{poNo}/receive", async (string poNo
     try
     {
         await db.ReceivePurchaseOrderAsync(poNo, db.ResolveActor());
-        return Results.Ok(new { success = true, purchaseOrderNo = poNo, status = "RECEIVED",
-            message = $"Purchase order {poNo} received into stock." });
+        return Results.Ok(new
+        {
+            success = true,
+            purchaseOrderNo = poNo,
+            status = "RECEIVED",
+            message = $"Purchase order {poNo} received into stock."
+        });
     }
     catch (ErpBusinessException ex)
     {
@@ -588,8 +598,12 @@ app.MapPost("/api/support/change-requests", async ([FromBody] CreateChangeReques
     try
     {
         var created = await db.CreateChangeRequestAsync(request);
-        return Results.Ok(new { success = true, changeRequest = created,
-            message = $"Change request {request.ChangeRequestNo} logged successfully." });
+        return Results.Ok(new
+        {
+            success = true,
+            changeRequest = created,
+            message = $"Change request {request.ChangeRequestNo} logged successfully."
+        });
     }
     catch (Exception ex)
     {
@@ -640,8 +654,12 @@ app.MapPost("/api/automation/production-order/{poNo}/reserve",
     try
     {
         await db.ReserveMaterialsAsync(poNo, db.ResolveActor());
-        return Results.Ok(new { success = true, poNo,
-            message = $"Materials reserved for {poNo}. Order is READY." });
+        return Results.Ok(new
+        {
+            success = true,
+            poNo,
+            message = $"Materials reserved for {poNo}. Order is READY."
+        });
     }
     catch (ErpBusinessException ex)
     {
@@ -658,8 +676,12 @@ app.MapPost("/api/automation/production-order/{poNo}/release",
     try
     {
         await db.ReleaseReservationsAsync(poNo, db.ResolveActor());
-        return Results.Ok(new { success = true, poNo,
-            message = $"Reservations released for {poNo}. Order is RELEASED." });
+        return Results.Ok(new
+        {
+            success = true,
+            poNo,
+            message = $"Reservations released for {poNo}. Order is RELEASED."
+        });
     }
     catch (ErpBusinessException ex)
     {
@@ -744,10 +766,15 @@ app.MapPost("/api/automation/stale-orders/detect",
     try
     {
         var staleCount = await db.DetectStaleOrdersAsync(days ?? 7, db.ResolveActor());
-        return Results.Ok(new { success = true, days = days ?? 7, staleCount,
+        return Results.Ok(new
+        {
+            success = true,
+            days = days ?? 7,
+            staleCount,
             message = staleCount > 0
                 ? $"{staleCount} order(s) are idle - manual review suggested."
-                : "No stale orders found." });
+                : "No stale orders found."
+        });
     }
     catch (ErpBusinessException ex)
     {
@@ -916,10 +943,13 @@ app.MapPost("/api/automation/stock/adjust",
         await db.AdjustStockAsync(request.WarehouseCode, request.ItemCode,
             request.QuantityDelta, request.ApprovalNo, db.ResolveActor());
         var stock = await db.GetStockAsync(request.WarehouseCode);
-        return Results.Ok(new { success = true,
+        return Results.Ok(new
+        {
+            success = true,
             balance = stock.FirstOrDefault(s => s.ItemCode == request.ItemCode)?.Quantity,
             approvalNo = request.ApprovalNo,
-            message = "Stock adjusted under approved token; ledger row ADJUSTMENT written." });
+            message = "Stock adjusted under approved token; ledger row ADJUSTMENT written."
+        });
     }
     catch (ErpBusinessException ex)
     {

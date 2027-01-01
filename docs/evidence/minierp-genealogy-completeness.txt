@@ -38,6 +38,22 @@ Dashboard syntax
 $ node --check dashboard/app.js
 exit 0
 
+Format and isolated Oracle setup
+--------------------------------
+$ dotnet format src/MiniERP.Api.csproj --verify-no-changes --verbosity minimal
+exit 0
+
+QA Compose resolved:
+  network portfolio-net -> minierp-qa_portfolio_net
+  volume oracle_data -> minierp-qa_oracle_data
+
+The isolated Oracle 23c Free container reported healthy. scripts/run-sql.sh
+loaded 31 tables and 35 package subprograms. Full integration tests could not
+be made authoritative on this host because only .NET 10 is installed while
+the test project targets net8; ASP.NET test-host serialization failed with
+PipeWriter.UnflushedBytes. CI setup-dotnet 8 remains the required Oracle test
+runtime.
+
 Limits
 ------
 The Oracle integration suite and live HTTP genealogy smoke were not run.
