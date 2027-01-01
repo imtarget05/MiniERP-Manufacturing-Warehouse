@@ -1,5 +1,6 @@
 using MiniERP.Api.Models;
 using MiniERP.Api.Services;
+using System.Text.Json;
 using Xunit;
 
 namespace MiniERP.Api.Tests;
@@ -77,6 +78,50 @@ public class TraceabilityPhase3Tests
         var inputLot = Assert.Single(po.Children);
         Assert.Equal("RM001-A", inputLot.Key);
         Assert.Equal("SOURCE", Assert.Single(inputLot.Children).Kind);
+    }
+
+    [Fact]
+    public void TraceWalkState_DoesNotStopBeforeTheDepthLimit()
+    {
+        var state = new TraceabilityLogic.TraceWalkState();
+
+        Assert.False(state.IsAtDepthLimit(3, 4, ["PO:MO001"]));
+        Assert.True(state.IsComplete);
+    }
+
+    [Fact]
+    public void TraceWalkState_MarksUnvisitedLinksAtTheDepthLimitIncomplete()
+    {
+        var state = new TraceabilityLogic.TraceWalkState();
+        state.Visit("LOT:ROOT");
+
+        Assert.True(state.IsAtDepthLimit(4, 4, ["PO:MO001"]));
+        Assert.False(state.IsComplete);
+    }
+
+    [Fact]
+    public void TraceWalkState_DoesNotMarkKnownLinksOrLeavesIncomplete()
+    {
+        var state = new TraceabilityLogic.TraceWalkState();
+        state.Visit("PO:MO001");
+
+        Assert.True(state.IsAtDepthLimit(4, 4, ["PO:MO001"]));
+        Assert.True(state.IsComplete);
+        Assert.True(state.IsAtDepthLimit(4, 4, []));
+        Assert.True(state.IsComplete);
+    }
+
+    [Fact]
+    public void TraceNode_SerializesCompletenessForTheDashboard()
+    {
+        var trace = new TraceNodeDto("LOT", "FG001", "FG_ITEM", null, [])
+        {
+            IsComplete = false,
+        };
+
+        var json = JsonSerializer.Serialize(trace, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        Assert.Contains("\"isComplete\":false", json, StringComparison.Ordinal);
     }
 
     [Fact]
