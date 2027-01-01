@@ -8,7 +8,7 @@
 - RED checkpoints:
   - `b85c09c80a823a5a6476ffbe843d3033b6448d44`
   - `5afa5cb0d5bfe673094fb08618989cb6ac9646d9`
-- PR: not opened yet
+- PR: [#2](https://github.com/imtarget05/MiniERP-Manufacturing-Warehouse/pull/2) (open; not merged)
 - Existing open PR: #1 targets integration outbox; this branch does not modify that scope.
 
 ## Changed files
@@ -27,6 +27,7 @@
 - Strict API build passed with 0 warnings and 0 errors.
 - Dashboard JavaScript syntax check passed.
 - Full Oracle integration and live HTTP genealogy smoke remain NOT VERIFIED.
+- PR #2 is open and was not merged.
 
 No merge or deployment was performed. No live/customer Oracle database was
 used; tests used an explicitly unreachable DSN.

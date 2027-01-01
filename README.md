@@ -30,6 +30,7 @@ On base `d0515f1bed05c222d7dc40fe65bfe1f34998c785`, the no-Oracle baseline was
 **224 passed**. The feature branch has **229 passed** with the same
 `Category!=Integration` filter and an explicitly unreachable Oracle DSN. The
 full Oracle suite and HTTP genealogy smoke were not run for this change. See
+the [open PR](https://github.com/imtarget05/MiniERP-Manufacturing-Warehouse/pull/2),
 the [case study](docs/CASE_STUDY.md), [interview notes](docs/INTERVIEW.md),
 [handoff](docs/HANDOFF.md), and [evidence](docs/EVIDENCE.md).
 
