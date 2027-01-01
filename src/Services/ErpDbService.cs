@@ -639,8 +639,13 @@ public partial class ErpDbService
             VALUES (:ChangeRequestNo, :Title, :RequestType, :ReferenceNo, :RootCause, :FixAction, 'OPEN', :Requester)";
         var affected = await conn.ExecuteAsync(sql, new
         {
-            req.ChangeRequestNo, req.Title, req.RequestType, req.ReferenceNo,
-            req.RootCause, req.FixAction, Requester = CurrentActor(req.Requester)
+            req.ChangeRequestNo,
+            req.Title,
+            req.RequestType,
+            req.ReferenceNo,
+            req.RootCause,
+            req.FixAction,
+            Requester = CurrentActor(req.Requester)
         });
         if (affected == 0)
         {

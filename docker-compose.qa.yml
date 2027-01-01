@@ -23,3 +23,13 @@
 services:
   oracle-db:
     container_name: ${QA_CONTAINER_NAME:-minierp-qa-oracle}
+
+networks:
+  portfolio-net:
+    external: false
+    name: ${QA_DB_PROJECT:-minierp-qa}_portfolio_net
+
+volumes:
+  oracle_data:
+    external: false
+    name: ${QA_DB_VOLUME:-minierp-qa_oracle_data}

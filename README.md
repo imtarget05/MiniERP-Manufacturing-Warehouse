@@ -18,6 +18,22 @@
 
 ---
 
+## Verified genealogy completeness slice
+
+The trace endpoint remains bounded to four manufacturing transitions to avoid
+unbounded traversal. It now reports `trace.isComplete: false` when additional
+unvisited production links exist beyond that bound, and the dashboard displays
+an alert instead of presenting the partial tree as complete. Cycles and already
+visited links remain bounded by the existing visited-node set.
+
+On base `d0515f1bed05c222d7dc40fe65bfe1f34998c785`, the no-Oracle baseline was
+**224 passed**. The feature branch has **229 passed** with the same
+`Category!=Integration` filter and an explicitly unreachable Oracle DSN. The
+full Oracle suite and HTTP genealogy smoke were not run for this change. See
+the [open PR](https://github.com/imtarget05/MiniERP-Manufacturing-Warehouse/pull/2),
+the [case study](docs/CASE_STUDY.md), [interview notes](docs/INTERVIEW.md),
+[handoff](docs/HANDOFF.md), and [evidence](docs/EVIDENCE.md).
+
 ## Dự án này làm được gì?
 
 Một nhà máy gia công thường gặp 4 vấn đề trước khi số hóa:
@@ -94,8 +110,7 @@ Các tình huống nghiệp vụ có thể tái lập gồm:
 | `scripts/check-destructive-gate-contract.sh` | Hợp đồng CI: mọi script phá hủy dữ liệu phải qua `qa-gate.sh` trước câu lệnh phá hủy đầu tiên |
 | `scripts/check-portable-mktemp.sh` | Hợp đồng CI: không script nào dùng mẫu `mktemp` có X-run không ở cuối (lỗi chỉ lộ trên BSD/macOS) |
 
-> Nhóm không cần Oracle: **247/247 test** — đã chạy xanh, `--filter 'Category!=Integration'` với DSN trỏ cổng đóng.
-> Nhóm cần Oracle thật: **55 test** `Category=Integration`, không skip. Tổng **302 test**; lần chạy đầy đủ gần nhất đã xanh là **302/302** (W8, Oracle 23c disposable, `Failed: 0, Skipped: 0`).
+> Current verification: **229/229 non-Oracle tests passed** on the feature branch with `Category!=Integration` and a deliberately unreachable local Oracle DSN. The earlier **302/302** Oracle run is historical evidence and was not rerun for this change; Oracle integration and HTTP trace smoke are NOT VERIFIED here.
 
 ---
 
@@ -200,15 +215,15 @@ fixture nếu run không cấp `ConnectionStrings__OracleDb`, vì `src/appsettin
 Oracle listener thật và suite ghi thêm dòng ở mọi POST. Nên phải cấp DSN **tường minh**:
 
 ```bash
-# 247 test, không cần Oracle: DSN trỏ tới cổng đóng (127.0.0.1:1 không có gì lắng nghe),
+# No-Oracle suite: DSN trỏ tới cổng đóng (127.0.0.1:1 không có gì lắng nghe),
 # nên suite vẫn hermetic mà vẫn được cấp quyền khởi tạo host
 ConnectionStrings__OracleDb='User Id=probe;Password=probe;Data Source=127.0.0.1:1/FREEPDB1;' \
   dotnet test tests/MiniERP.Api.Tests \
   --filter "Category!=Integration"
 
-# 302 test, cần Oracle: trỏ tới database demo/CI bạn tự dựng
-ConnectionStrings__OracleDb='User Id=erp_user;Password=ErpPassword2026#;Data Source=localhost:1521/FREEPDB1;' \
-  dotnet test tests/MiniERP.Api.Tests
+# Full suite requires a disposable Oracle database; configure the DSN outside
+# this file, then run the test project without the integration filter.
+dotnet test tests/MiniERP.Api.Tests
 
 # Acceptance đầy đủ 9 bước — runner tự dựng Oracle rồi tự export DSN cho stage 5,
 # không cần (và không nên) truyền DSN thủ công

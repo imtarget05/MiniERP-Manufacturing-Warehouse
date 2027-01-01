@@ -1,0 +1,60 @@
+MiniERP genealogy completeness checkpoint
+========================================
+
+Base: d0515f1bed05c222d7dc40fe65bfe1f34998c785
+Branch: feat/genealogy-completeness-signal
+Test DSN: 127.0.0.1:1/FREEPDB1 (deliberately unreachable)
+
+RED
+---
+Dashboard contract:
+  1 failed, 0 passed
+  Not found: "body.trace.isComplete === false"
+
+Backend contract:
+  build failed at compile time:
+  TraceWalkState does not exist
+  TraceNodeDto does not contain IsComplete
+
+GREEN focused
+-------------
+$ dotnet test ... --filter 'FullyQualifiedName~TraceabilityPhase3Tests|FullyQualifiedName~AppJs_WarnsWhenGenealogyTraceIsIncomplete'
+Passed: 17, Failed: 0, Skipped: 0
+
+GREEN full no-Oracle
+--------------------
+$ dotnet test tests/MiniERP.Api.Tests/MiniERP.Api.Tests.csproj -c Release --filter 'Category!=Integration' --no-restore
+Passed: 229, Failed: 0, Skipped: 0
+
+Build
+-----
+$ dotnet build src/MiniERP.Api.csproj -c Release -p:TreatWarningsAsErrors=true --no-restore
+Build succeeded.
+0 Warning(s)
+0 Error(s)
+
+Dashboard syntax
+----------------
+$ node --check dashboard/app.js
+exit 0
+
+Format and isolated Oracle setup
+--------------------------------
+$ dotnet format src/MiniERP.Api.csproj --verify-no-changes --verbosity minimal
+exit 0
+
+QA Compose resolved:
+  network portfolio-net -> minierp-qa_portfolio_net
+  volume oracle_data -> minierp-qa_oracle_data
+
+The isolated Oracle 23c Free container reported healthy. scripts/run-sql.sh
+loaded 31 tables and 35 package subprograms. Full integration tests could not
+be made authoritative on this host because only .NET 10 is installed while
+the test project targets net8; ASP.NET test-host serialization failed with
+PipeWriter.UnflushedBytes. CI setup-dotnet 8 remains the required Oracle test
+runtime.
+
+Limits
+------
+The Oracle integration suite and live HTTP genealogy smoke were not run.
+No live/customer database was accessed.

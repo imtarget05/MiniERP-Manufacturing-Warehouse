@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MiniERP.Api.Models;
 
 // ------------------------------------------------------- traceability (Phase 1)
@@ -94,7 +96,11 @@ public record TraceNodeDto(
     string? ItemCode,
     decimal? Qty,
     IReadOnlyList<TraceNodeDto> Children
-);
+)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsComplete { get; init; }
+}
 
 // ------------------------------------------- genealogy (Phase 3)
 

@@ -63,16 +63,16 @@ public partial class ErpDbService
             VALUES (:ExternalRef, 'INCIDENT', :RequestHash, :Status, :Attempts,
                     :Error, :CorrelationId, :Actor,
                     CASE WHEN :Status = 'SENT' THEN SYSDATE ELSE NULL END)";
-        await conn.ExecuteAsync(sql, new
-        {
-            ExternalRef = Limit(externalRef, 80),
-            Status = Limit(status, 20),
-            Attempts = attempts,
-            Error = Limit(error, 1000),
-            CorrelationId = Limit(correlationId, 60),
-            RequestHash = hash,
-            Actor = Limit(actor, 50)
-        });
+            await conn.ExecuteAsync(sql, new
+            {
+                ExternalRef = Limit(externalRef, 80),
+                Status = Limit(status, 20),
+                Attempts = attempts,
+                Error = Limit(error, 1000),
+                CorrelationId = Limit(correlationId, 60),
+                RequestHash = hash,
+                Actor = Limit(actor, 50)
+            });
         }
         catch (Exception ex)
         {

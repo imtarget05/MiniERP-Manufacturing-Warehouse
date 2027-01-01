@@ -237,6 +237,16 @@ public class DashboardAssetContractTests
     }
 
     [Fact]
+    public void AppJs_WarnsWhenGenealogyTraceIsIncomplete()
+    {
+        var trace = SliceFunction(AppJs, "async function lookupTrace");
+
+        Assert.Contains("body.trace.isComplete === false", trace, StringComparison.Ordinal);
+        Assert.Contains("role=\"alert\"", trace, StringComparison.Ordinal);
+        Assert.Contains("Cây truy xuất chưa đầy đủ", trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AppJs_BumpsTheReadEpochWhenTheSessionEnds()
     {
         Assert.Contains("let readEpoch = 0;", AppJs, StringComparison.Ordinal);

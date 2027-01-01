@@ -133,6 +133,50 @@ public static class TraceabilityLogic
         };
     }
 
+    /// <summary>Tracks visited genealogy nodes and whether a bounded walk is complete.</summary>
+    public sealed class TraceWalkState
+    {
+        private readonly HashSet<string> _visited = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool IsComplete { get; private set; } = true;
+
+        public bool Visit(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                throw new ArgumentException("Trace node key must not be empty.", nameof(key));
+            }
+
+            return _visited.Add(key);
+        }
+
+        public bool IsAtDepthLimit(
+            int depth, int maximumDepth, IEnumerable<string> nextNodeKeys)
+        {
+            if (depth < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(depth));
+            }
+
+            if (maximumDepth < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maximumDepth));
+            }
+
+            ArgumentNullException.ThrowIfNull(nextNodeKeys);
+            if (depth < maximumDepth) return false;
+
+            foreach (var key in nextNodeKeys)
+            {
+                if (_visited.Contains(key)) continue;
+                IsComplete = false;
+                break;
+            }
+
+            return true;
+        }
+    }
+
     // ---- label workflow (Phase 4)
 
     public static bool IsValidLabelEntityType(string? entityType) =>

@@ -382,34 +382,34 @@ public partial class ErpDbService
             lotSql, new { Code = lotCode.ToUpperInvariant() });
         if (info is null) return null;
 
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "LOT:" + info.LotCode,
-        };
+        var walk = new TraceabilityLogic.TraceWalkState();
+        walk.Visit("LOT:" + info.LotCode);
         var children = new List<TraceNodeDto>();
         if (dir is "BACKWARD" or "BOTH")
         {
             children.AddRange(await ExpandBackwardAsync(
                 conn, info.LotCode, info.ItemCode, info.SourceType,
-                info.SourceRefNo, 0, visited));
+                info.SourceRefNo, 0, walk));
         }
         if (dir is "FORWARD" or "BOTH")
         {
             children.AddRange(await ExpandForwardAsync(
-                conn, info.LotCode, 0, visited));
+                conn, info.LotCode, 0, walk));
         }
 
-        return new TraceNodeDto("LOT", info.LotCode, info.ItemCode, null, children);
+        return new TraceNodeDto("LOT", info.LotCode, info.ItemCode, null, children)
+        {
+            IsComplete = walk.IsComplete,
+        };
     }
 
     /// <summary>Upstream: producing orders, their input lots, then recurse.</summary>
     private async Task<List<TraceNodeDto>> ExpandBackwardAsync(
         IDbConnection conn, string lotCode, string itemCode,
         string? sourceType, string? sourceRefNo, int depth,
-        HashSet<string> visited)
+        TraceabilityLogic.TraceWalkState walk)
     {
         var children = new List<TraceNodeDto>();
-        if (depth >= MaxTraceDepth) return children;
 
         const string producingSql = @"
             SELECT o.PO_NO AS PoNo, t.QTY_PRODUCED AS Qty
@@ -424,11 +424,17 @@ public partial class ErpDbService
         {
             // Terminal upstream node: where the lot entered the plant.
             if (!string.IsNullOrWhiteSpace(sourceRefNo) &&
-                visited.Add($"SOURCE:{sourceType}:{sourceRefNo}"))
+                walk.Visit($"SOURCE:{sourceType}:{sourceRefNo}"))
             {
                 children.Add(new TraceNodeDto("SOURCE", sourceRefNo,
                     itemCode, null, new List<TraceNodeDto>()));
             }
+            return children;
+        }
+
+        if (walk.IsAtDepthLimit(
+            depth, MaxTraceDepth, orders.Select(order => "PO:" + order.PoNo)))
+        {
             return children;
         }
 
@@ -444,15 +450,15 @@ public partial class ErpDbService
 
         foreach (var order in orders)
         {
-            if (!visited.Add("PO:" + order.PoNo)) continue;
+            if (!walk.Visit("PO:" + order.PoNo)) continue;
             var inputNodes = new List<TraceNodeDto>();
             foreach (var input in await conn.QueryAsync<TraceLotRow>(
                 inputsSql, new { Po = order.PoNo }))
             {
-                if (!visited.Add("LOT:" + input.LotCode)) continue;
+                if (!walk.Visit("LOT:" + input.LotCode)) continue;
                 var upstream = await ExpandBackwardAsync(conn, input.LotCode,
                     input.ItemCode, input.SourceType, input.SourceRefNo,
-                    depth + 1, visited);
+                    depth + 1, walk);
                 inputNodes.Add(new TraceNodeDto("LOT", input.LotCode,
                     input.ItemCode, input.Qty, upstream));
             }
@@ -464,10 +470,10 @@ public partial class ErpDbService
 
     /// <summary>Downstream: consuming orders, their output lots, then recurse.</summary>
     private async Task<List<TraceNodeDto>> ExpandForwardAsync(
-        IDbConnection conn, string lotCode, int depth, HashSet<string> visited)
+        IDbConnection conn, string lotCode, int depth,
+        TraceabilityLogic.TraceWalkState walk)
     {
         var children = new List<TraceNodeDto>();
-        if (depth >= MaxTraceDepth) return children;
 
         const string consumingSql = @"
             SELECT o.PO_NO AS PoNo, c.QTY_CONSUMED AS Qty
@@ -477,6 +483,12 @@ public partial class ErpDbService
              WHERE l.LOT_CODE = :Code";
         var orders = (await conn.QueryAsync<OrderLinkRow>(
             consumingSql, new { Code = lotCode })).ToList();
+        if (walk.IsAtDepthLimit(
+            depth, MaxTraceDepth, orders.Select(order => "POF:" + order.PoNo)))
+        {
+            return children;
+        }
+
         if (orders.Count == 0) return children;
 
         const string outputsSql = @"
@@ -490,14 +502,14 @@ public partial class ErpDbService
 
         foreach (var order in orders)
         {
-            if (!visited.Add("POF:" + order.PoNo)) continue;
+            if (!walk.Visit("POF:" + order.PoNo)) continue;
             var outputNodes = new List<TraceNodeDto>();
             foreach (var output in await conn.QueryAsync<TraceOutputLotRow>(
                 outputsSql, new { Po = order.PoNo }))
             {
-                if (!visited.Add("LOT:" + output.LotCode)) continue;
+                if (!walk.Visit("LOT:" + output.LotCode)) continue;
                 var downstream = await ExpandForwardAsync(conn,
-                    output.LotCode, depth + 1, visited);
+                    output.LotCode, depth + 1, walk);
                 outputNodes.Add(new TraceNodeDto("LOT", output.LotCode,
                     output.ItemCode, output.Qty, downstream));
             }

@@ -667,9 +667,12 @@ async function lookupTrace(event) {
 
   const { ok, body } = await apiJson('/api/trace/' + encodeURIComponent(lot) +
     qs({ direction: $('t-dir').value }));
+  const completenessWarning = ok && body.trace.isComplete === false
+    ? '<div class="stock-row danger" role="alert"><span>Cây truy xuất chưa đầy đủ: đã chạm giới hạn độ sâu.</span></div>'
+    : '';
   box.innerHTML = ok
     ? '<div class="stock-row ok"><span>Hướng tra cứu: ' + esc(body.direction) + '</span></div>' +
-      renderTraceNode(body.trace)
+      completenessWarning + renderTraceNode(body.trace)
     : emptyList('Không truy vết được: ' +
       ((body && (body.title || body.message || body.errorCode)) || 'lỗi HTTP'));
 }
